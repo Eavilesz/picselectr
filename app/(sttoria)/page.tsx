@@ -7,7 +7,7 @@ import Services from "./_components/Services";
 import Portfolio from "./_components/Portfolio";
 import Footer from "./_components/Footer";
 import WhatsAppButton from "./_components/WhatsAppButton";
-import heroPhoto from "./_images/window.jpg";
+import heroPhoto from "./_images/hero.jpg";
 
 export const metadata: Metadata = {
   title: { absolute: site.title },

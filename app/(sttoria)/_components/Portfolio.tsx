@@ -1,9 +1,8 @@
 import Image, { type StaticImageData } from "next/image";
 import Eyebrow from "./Eyebrow";
-import chapel from "../_images/chapel.jpg";
-import hands from "../_images/hands.jpg";
-import flowers from "../_images/flowers.jpg";
-import veil from "../_images/veil.jpg";
+import beach from "../_images/beach.jpg";
+import brideWindow from "../_images/bride-window.jpg";
+import gardenPond from "../_images/garden-pond.jpg";
 
 type Photo = {
   src: StaticImageData;
@@ -12,34 +11,25 @@ type Photo = {
   position?: string;
 };
 
-// Two rows, wide and narrow photos alternating sides
-const rows: Photo[][] = [
-  [
-    {
-      src: chapel,
-      alt: "Novios frente al altar de una capilla junto al mar",
-      wide: true,
-      position: "object-[center_40%]",
-    },
-    {
-      src: hands,
-      alt: "La novia apoya la mano con su anillo sobre el pecho del novio",
-      wide: false,
-    },
-  ],
-  [
-    {
-      src: flowers,
-      alt: "Arreglos florales blancos en las bancas de la capilla",
-      wide: false,
-    },
-    {
-      src: veil,
-      alt: "Novios sonriendo bajo el velo en el campo",
-      wide: true,
-      position: "object-[center_35%]",
-    },
-  ],
+// One row: portrait, landscape, portrait. Stacks on small screens.
+const photos: Photo[] = [
+  {
+    src: beach,
+    alt: "Novios abrazados en la playa mientras el viento levanta el velo",
+    wide: false,
+  },
+  {
+    src: brideWindow,
+    alt: "Retrato de la novia con velo junto a la ventana, en blanco y negro",
+    wide: true,
+    position: "object-[40%_center]",
+  },
+  {
+    src: gardenPond,
+    alt: "Novios posando sobre las rocas de un estanque rodeado de palmeras",
+    wide: false,
+    position: "object-[center_55%]",
+  },
 ];
 
 export default function Portfolio() {
@@ -65,27 +55,23 @@ export default function Portfolio() {
           </p>
         </div>
 
-        <div className="flex flex-col gap-3 md:gap-6">
-          {rows.map((row, r) => (
-            <div key={r} className="flex flex-wrap gap-3 md:gap-6">
-              {row.map((photo) => (
-                <figure
-                  key={photo.alt}
-                  className={`reveal group relative overflow-hidden ${
-                    photo.wide ? "flex-[1.7_1_420px]" : "flex-[1_1_260px]"
-                  } ${r === 0 ? "h-[clamp(320px,40vw,600px)]" : "h-[clamp(300px,34vw,520px)]"}`}
-                >
-                  <Image
-                    src={photo.src}
-                    alt={photo.alt}
-                    fill
-                    sizes={photo.wide ? "(min-width: 768px) 60vw, 100vw" : "(min-width: 768px) 40vw, 100vw"}
-                    placeholder="blur"
-                    className={`object-cover transition-transform duration-[1600ms] ease-luxe group-hover:scale-[1.045] ${photo.position ?? ""}`}
-                  />
-                </figure>
-              ))}
-            </div>
+        <div className="grid grid-cols-1 gap-3 md:h-[clamp(380px,44vw,620px)] md:grid-cols-[1fr_1.7fr_1fr] md:gap-6">
+          {photos.map((photo) => (
+            <figure
+              key={photo.alt}
+              className={`reveal group relative overflow-hidden md:aspect-auto md:h-full ${
+                photo.wide ? "aspect-3/2" : "aspect-4/5"
+              }`}
+            >
+              <Image
+                src={photo.src}
+                alt={photo.alt}
+                fill
+                sizes={photo.wide ? "(min-width: 768px) 46vw, 100vw" : "(min-width: 768px) 27vw, 100vw"}
+                placeholder="blur"
+                className={`object-cover transition-transform duration-[1600ms] ease-luxe group-hover:scale-[1.045] ${photo.position ?? ""}`}
+              />
+            </figure>
           ))}
         </div>
       </div>

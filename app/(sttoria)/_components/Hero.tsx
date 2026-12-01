@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Eyebrow from "./Eyebrow";
-import windowPhoto from "../_images/window.jpg";
+import heroPhoto from "../_images/hero.jpg";
 
 export default function Hero() {
   return (
@@ -29,14 +29,14 @@ export default function Hero() {
       </div>
       <div className="relative aspect-4/5 max-h-195 min-w-0 flex-[1_1_460px] animate-unveil overflow-hidden">
         <Image
-          src={windowPhoto}
-          alt="Novio besando la frente de la novia junto a una ventana, en blanco y negro cálido"
+          src={heroPhoto}
+          alt="Manos de los novios entrelazadas sobre el vestido, mostrando sus anillos, en blanco y negro"
           fill
           sizes="(min-width: 1024px) 50vw, 100vw"
           placeholder="blur"
           loading="eager"
           fetchPriority="high"
-          className="animate-settle object-cover object-[center_30%]"
+          className="animate-settle object-cover object-center"
         />
       </div>
     </section>
