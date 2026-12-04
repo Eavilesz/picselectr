@@ -1,4 +1,5 @@
 import Image, { type StaticImageData } from "next/image";
+import { site } from "@/lib/site";
 import Eyebrow from "./Eyebrow";
 import beach from "../_images/beach.jpg";
 import brideWindow from "../_images/bride-window.jpg";
@@ -74,6 +75,21 @@ export default function Portfolio() {
             </figure>
           ))}
         </div>
+
+        {/* Most of the studio's work lives on Instagram */}
+        <p className="reveal mt-12 text-center lg:mt-16">
+          <a
+            href={site.instagram}
+            target="_blank"
+            rel="noopener"
+            className="group inline-flex items-center gap-3 text-[11px] uppercase tracking-[0.32em] text-ivory/70 transition-colors duration-500 hover:text-brand-orange"
+          >
+            Ver más en Instagram
+            <span aria-hidden className="transition-transform duration-500 ease-luxe group-hover:translate-x-1">
+              →
+            </span>
+          </a>
+        </p>
       </div>
     </section>
   );
