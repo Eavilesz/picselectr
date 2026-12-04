@@ -42,11 +42,21 @@ export default function SelectedPhotosSection({
 
   if (allSelectedIds.length === 0) return null;
 
+  // Show photos by file name, not by the order the client picked them.
+  const byName = (ids: string[]) =>
+    [...ids].sort((a, b) =>
+      (photoMap.get(a)?.name ?? a).localeCompare(
+        photoMap.get(b)?.name ?? b,
+        undefined,
+        { numeric: true, sensitivity: "base" },
+      ),
+    );
+
   const tiers: Array<{ key: TierKey; ids: string[] }> = (
     [
-      { key: "digital", ids: selections.digital },
-      { key: "album", ids: selections.album },
-      { key: "cover", ids: selections.cover },
+      { key: "digital", ids: byName(selections.digital) },
+      { key: "album", ids: byName(selections.album) },
+      { key: "cover", ids: byName(selections.cover) },
     ] as Array<{ key: TierKey; ids: string[] }>
   ).filter(({ ids }) => ids.length > 0);
 
