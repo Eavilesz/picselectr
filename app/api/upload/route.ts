@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
 import { createClient } from "@/lib/supabase/server";
-import { uploadToR2 } from "@/lib/r2";
+import { deleteR2Object, uploadToR2 } from "@/lib/r2";
+import { getObjectBuffer, isUploadExt, isUploadId } from "@/lib/r2-direct";
 
 sharp.cache(false);
 
 export const maxDuration = 60;
 
-// Increase body size limit to 50 MB for large photo uploads
 export const dynamic = "force-dynamic";
 
+// Step 2 of an event photo upload, after the browser PUT the original to R2
+// with the URL from /api/upload-url. Only a small JSON body arrives here: the
+// original is read from R2, so it never counts as Fast Origin Transfer.
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const supabase = await createClient();
 
@@ -20,34 +23,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return NextResponse.json(
-      { error: "Error al leer el formulario" },
-      { status: 400 },
-    );
-  }
+  const body = await request.json().catch(() => null);
+  const { slug, id, ext, name, order: orderRaw } = body ?? {};
 
-  const file = formData.get("file");
-  const slug = formData.get("slug");
-  const orderRaw = formData.get("order");
-
-  if (!(file instanceof Blob) || typeof slug !== "string" || !slug) {
+  if (
+    typeof slug !== "string" ||
+    !slug ||
+    !isUploadId(id) ||
+    !isUploadExt(ext)
+  ) {
     return NextResponse.json(
       { error: "Parámetros inválidos" },
       { status: 400 },
     );
   }
 
-  const order = typeof orderRaw === "string" ? parseInt(orderRaw, 10) : 0;
+  const order = typeof orderRaw === "number" ? Math.trunc(orderRaw) : 0;
 
-  // Extract original filename without extension
+  // Original filename without extension
   const originalName =
-    "name" in file && typeof (file as File).name === "string"
-      ? (file as File).name.replace(/\.[^.]+$/, "")
-      : null;
+    typeof name === "string" && name ? name.replace(/\.[^.]+$/, "") : null;
 
   // Validate slug belongs to an existing event (prevents unauthorized uploads)
   const { data: eventRow, error: eventError } = await supabase
@@ -63,23 +58,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const originalBuffer = Buffer.from(await file.arrayBuffer());
-
-  // Determine original file extension from MIME type
-  const mimeToExt: Record<string, string> = {
-    "image/jpeg": "jpg",
-    "image/jpg": "jpg",
-    "image/png": "png",
-    "image/webp": "webp",
-    "image/heic": "heic",
-    "image/heif": "heif",
-    "image/tiff": "tiff",
-  };
-  const ext = mimeToExt[file.type] ?? "jpg";
-
-  const id = crypto.randomUUID();
   const originalKey = `events/${slug}/originals/${id}.${ext}`;
   const thumbnailKey = `events/${slug}/thumbnails/${id}.webp`;
+
+  const originalBuffer = await getObjectBuffer(originalKey);
+  if (!originalBuffer) {
+    return NextResponse.json(
+      { error: "No se encontró la imagen subida" },
+      { status: 404 },
+    );
+  }
 
   // Generate thumbnail with Sharp (600px wide, WebP, quality 80)
   let thumbnailBuffer: Buffer;
@@ -89,18 +77,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       .webp({ quality: 80 })
       .toBuffer();
   } catch {
+    await deleteR2Object(originalKey).catch(() => {});
     return NextResponse.json(
       { error: "Error al procesar la imagen" },
       { status: 422 },
     );
   }
 
-  // Upload both to R2
+  // The original is already in R2; upload the thumbnail
   try {
-    await Promise.all([
-      uploadToR2(originalKey, originalBuffer, file.type || "image/jpeg"),
-      uploadToR2(thumbnailKey, thumbnailBuffer, "image/webp"),
-    ]);
+    await uploadToR2(thumbnailKey, thumbnailBuffer, "image/webp");
   } catch {
     return NextResponse.json(
       { error: "Error al subir la imagen" },

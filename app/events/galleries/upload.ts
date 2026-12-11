@@ -1,5 +1,7 @@
 // Client-side helper: uploads files to a gallery a few at a time.
 
+import { postJson, uploadToR2Direct } from "@/lib/direct-upload";
+
 const CONCURRENCY = 3;
 
 export interface UploadResult {
@@ -24,19 +26,21 @@ export async function uploadGalleryFiles(
     while (next < files.length) {
       const i = next++;
       const file = files[i];
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("slug", slug);
-      formData.append("order", String(startOrder + i));
-
       try {
-        const res = await fetch("/api/galleries/upload", {
-          method: "POST",
-          body: formData,
+        // The original goes straight to R2; only metadata reaches our API
+        const { id, ext } = await uploadToR2Direct(
+          "/api/galleries/upload-url",
+          file,
+          { slug },
+        );
+        const body = await postJson<{ id: string }>("/api/galleries/upload", {
+          slug,
+          id,
+          ext,
+          fileName: file.name,
+          order: startOrder + i,
         });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body?.error ?? res.statusText);
-        ids[i] = body.id as string;
+        ids[i] = body.id;
       } catch (err) {
         failed.push({
           name: file.name,

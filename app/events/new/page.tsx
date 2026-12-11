@@ -7,6 +7,7 @@ import { addStoredProduct } from "../store";
 import SemanticSearchToggle from "@/components/SemanticSearchToggle";
 import EventLanguagePicker from "@/components/EventLanguagePicker";
 import { indexEventPhotos } from "../indexing";
+import { postJson, uploadToR2Direct } from "@/lib/direct-upload";
 
 const EVENT_OPTIONS: { value: EventType; label: string }[] = [
   { value: "wedding", label: "Boda" },
@@ -92,20 +93,21 @@ export default function NewProductPage() {
       const file = selectedFiles[i];
       setUploadProgress(`Subiendo foto ${i + 1} de ${total}...`);
 
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("slug", slug);
-      formData.append("order", String(i));
-
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
+      try {
+        // The original goes straight to R2; only metadata reaches our API
+        const { id, ext } = await uploadToR2Direct("/api/upload-url", file, {
+          slug,
+        });
+        await postJson("/api/upload", {
+          slug,
+          id,
+          ext,
+          name: file.name,
+          order: i,
+        });
+      } catch (err) {
         throw new Error(
-          `Error subiendo "${file.name}": ${err?.error ?? res.statusText}`,
+          `Error subiendo "${file.name}": ${err instanceof Error ? err.message : "Error desconocido"}`,
         );
       }
     }

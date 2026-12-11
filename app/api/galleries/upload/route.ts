@@ -7,6 +7,7 @@ import {
   getOwnedGallery,
   putGalleryObject,
 } from "@/lib/galleries";
+import { getObjectBuffer, isUploadExt, isUploadId } from "@/lib/r2-direct";
 
 sharp.cache(false);
 
@@ -16,33 +17,23 @@ export const dynamic = "force-dynamic";
 const DISPLAY_SIZE = 2048; // lightbox, long edge
 const THUMBNAIL_WIDTH = 1000; // grid (sharp on 2x screens at ~450px columns)
 
-const MIME_TO_EXT: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/jpg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/heic": "heic",
-  "image/heif": "heif",
-  "image/tiff": "tiff",
-};
-
 function error(message: string, status: number) {
   return NextResponse.json({ error: message }, { status });
 }
 
+// Step 2 of a gallery upload, after the browser PUT the original to R2 with
+// the URL from /api/galleries/upload-url. Only a small JSON body arrives here:
+// the original is read from R2, so it never counts as Fast Origin Transfer.
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return error("Error al leer el formulario", 400);
-  }
+  const body = await request.json().catch(() => null);
+  const { slug, id, ext, fileName, order: orderRaw } = body ?? {};
 
-  const file = formData.get("file");
-  const slug = formData.get("slug");
-  const orderRaw = formData.get("order");
-
-  if (!(file instanceof File) || typeof slug !== "string" || !slug) {
+  if (
+    typeof slug !== "string" ||
+    !slug ||
+    !isUploadId(id) ||
+    !isUploadExt(ext)
+  ) {
     return error("Parámetros inválidos", 400);
   }
 
@@ -50,13 +41,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const gallery = await getOwnedGallery(slug);
   if (!gallery) return error("Galería no encontrada", 404);
 
-  const order = typeof orderRaw === "string" ? parseInt(orderRaw, 10) || 0 : 0;
-  const nameExt = /\.([a-z0-9]+)$/i.exec(file.name)?.[1]?.toLowerCase();
-  const ext = nameExt ?? MIME_TO_EXT[file.type] ?? "jpg";
-  const baseName = file.name.replace(/\.[^.]+$/, "") || `foto-${order + 1}`;
-  const fileName = `${baseName}.${ext}`;
+  const order = typeof orderRaw === "number" ? Math.trunc(orderRaw) : 0;
+  const name = typeof fileName === "string" ? fileName : "";
+  const baseName = name.replace(/\.[^.]+$/, "") || `foto-${order + 1}`;
+  const finalName = `${baseName}.${ext}`;
 
-  const originalBuffer = Buffer.from(await file.arrayBuffer());
+  const prefix = galleryPrefix(slug);
+  const originalKey = `${prefix}originals/${id}.${ext}`;
+  const displayKey = `${prefix}display/${id}.webp`;
+  const thumbnailKey = `${prefix}thumbnails/${id}.webp`;
+
+  const originalBuffer = await getObjectBuffer(originalKey);
+  if (!originalBuffer) return error(`No se encontró "${finalName}"`, 404);
 
   // .rotate() applies EXIF orientation so derived images match the original
   let display: { data: Buffer; info: sharp.OutputInfo };
@@ -81,27 +77,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         .toBuffer(),
     ]);
   } catch {
-    return error(`No se pudo procesar "${file.name}"`, 422);
+    await deleteGalleryObjects([originalKey]).catch(() => {});
+    return error(`No se pudo procesar "${finalName}"`, 422);
   }
-
-  const id = crypto.randomUUID();
-  const prefix = galleryPrefix(slug);
-  const originalKey = `${prefix}originals/${id}.${ext}`;
-  const displayKey = `${prefix}display/${id}.webp`;
-  const thumbnailKey = `${prefix}thumbnails/${id}.webp`;
 
   try {
     await Promise.all([
-      putGalleryObject(
-        originalKey,
-        originalBuffer,
-        file.type || "image/jpeg",
-        fileName,
-      ),
       putGalleryObject(displayKey, display.data, "image/webp"),
       putGalleryObject(thumbnailKey, thumbnail, "image/webp"),
     ]);
   } catch {
+    await deleteGalleryObjects([originalKey, displayKey, thumbnailKey]).catch(
+      () => {},
+    );
     return error("Error al subir la imagen", 502);
   }
 
@@ -112,7 +100,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     original_key: originalKey,
     display_key: displayKey,
     thumbnail_key: thumbnailKey,
-    file_name: fileName,
+    file_name: finalName,
     width: display.info.width,
     height: display.info.height,
     display_order: order,

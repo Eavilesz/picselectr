@@ -192,7 +192,7 @@ export async function grantGalleryAccess(gallery: GalleryRow): Promise<void> {
 export const galleryPrefix = (slug: string) => `galleries/${slug}/`;
 
 // RFC 6266 header: ASCII fallback plus the exact UTF-8 name
-function attachmentDisposition(fileName: string): string {
+export function attachmentDisposition(fileName: string): string {
   const ascii = fileName.replace(/[^\x20-\x7e]|["\\]/g, "_");
   const encoded = encodeURIComponent(fileName).replace(
     /['()*]/g,

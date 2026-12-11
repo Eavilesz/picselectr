@@ -178,7 +178,7 @@ Client (phone)                    Photographer
 ```
 
 - **Auth and session refresh** run in [`proxy.ts`](proxy.ts) with Supabase SSR cookies, so `/events/*` is protected on the server with no client-side flicker.
-- **Storage**: originals and thumbnails are generated with `sharp` on upload ([`app/api/upload/route.ts`](app/api/upload/route.ts)) and sent to Cloudflare R2 through the S3-compatible SDK.
+- **Storage**: the browser uploads each original straight to Cloudflare R2 with a presigned URL (`/api/upload-url`, `/api/galleries/upload-url`), so the photo never passes through a Vercel Function. A second call (`/api/upload`, `/api/galleries/upload`) reads it from R2 and generates the derived images with `sharp`. The bucket needs a CORS policy for this: see [`docs/r2-cors.md`](docs/r2-cors.md).
 - **Search**: indexing in [`app/api/events/[slug]/index/route.ts`](app/api/events/%5Bslug%5D/index/route.ts), queries in [`app/api/events/[slug]/search/route.ts`](app/api/events/%5Bslug%5D/search/route.ts), the provider client in [`lib/embeddings.ts`](lib/embeddings.ts), and the SQL in [`supabase/migrations`](supabase/migrations).
 - **Email**: completion emails are fire-and-forget, so a failed send never blocks a client's save.
 

@@ -13,5 +13,17 @@ export const r2 = new S3Client({
   },
 });
 
+// For presigned URLs only. By default the SDK adds a CRC32 checksum of the
+// (empty) body to the signed URL, which makes R2 reject the real upload.
+export const r2Presign = new S3Client({
+  region: "auto",
+  endpoint: process.env.CLOUDFLARE_R2_ENDPOINT!,
+  credentials: {
+    accessKeyId: process.env.CLOUDFLARE_R2_ACCESS_KEY_ID!,
+    secretAccessKey: process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY!,
+  },
+  requestChecksumCalculation: "WHEN_REQUIRED",
+});
+
 export const BUCKET = process.env.CLOUDFLARE_R2_BUCKET_NAME!;
 export const PUBLIC_URL = process.env.R2_PUBLIC_URL!;
